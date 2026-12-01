@@ -1,0 +1,28 @@
+name: RTL regression
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  sim:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install simulators
+        run: sudo apt-get update && sudo apt-get install -y iverilog verilator yosys
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+      - name: Lint (Verilator -Wall)
+        run: make lint
+      - name: Regression (100 tiled seeds per config, 100 MNIST images)
+        run: TILED_SEEDS=100 MNIST_IMAGES=100 python -m pytest -v tb/test_runner.py
+      - name: Waveform testbench
+        run: make wave
