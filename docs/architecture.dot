@@ -1,0 +1,52 @@
+// Block diagram for README. Render: dot -Tpng -Gdpi=140 docs/architecture.dot -o docs/architecture.png
+digraph tpu {
+    graph [rankdir=LR, fontname="Helvetica", fontsize=11, nodesep=0.35, ranksep=0.55,
+           bgcolor="white", pad=0.3, splines=ortho,
+           label="tpu_top - weight-stationary INT8 systolic array subsystem (N x N PEs)", labelloc=t, fontsize=14];
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10,
+           fillcolor="#f1f5f9", color="#334155", penwidth=1.2];
+    edge  [color="#475569", fontname="Helvetica", fontsize=9, arrowsize=0.7];
+
+    host [label="Host / testbench\n(cocotb driver)", shape=box, fillcolor="#fef3c7", color="#92400e"];
+
+    subgraph cluster_mem_in {
+        label="Scratchpads (1-cycle sync read)"; style="rounded,dashed"; color="#94a3b8"; fontsize=10;
+        wmem [label="Weight scratchpad\nN x INT8 per entry"];
+        amem [label="Activation scratchpad\nN x INT8 per entry"];
+    }
+
+    ctrl [label="tpu_controller\n\ncmd queue (valid/ready)\nweight loader  -> inactive bank\nstreamer FSM:\nIDLE > LOAD_W > STREAM > DRAIN\nper-bank in-use guard (2N-3 cyc)",
+          fillcolor="#e0e7ff", color="#3730a3"];
+
+    skew [label="West skew buffer\nrow k delayed k cycles\n(INT8 + bank tag)", fillcolor="#dcfce7", color="#166534"];
+
+    subgraph cluster_array {
+        label="systolic_array  (N x N  pe.sv)"; style="rounded,filled"; fillcolor="#eff6ff"; color="#1d4ed8"; fontsize=10;
+        arr [label="PE(k,n): psum += act x W[bank]\nact  -> east, 1 PE / cycle\npsum -> south, 1 PE / cycle\n2 weight banks per PE (double buffer)\nweights shift in from the north",
+             fillcolor="#dbeafe", color="#1d4ed8"];
+    }
+
+    deskew [label="South de-skew\nN x INT32\ncol n delayed N-1-n", fillcolor="#dcfce7", color="#166534"];
+    accbuf [label="INT32 accumulator buffer\n(+= across K tiles)", fillcolor="#fce7f3", color="#9d174d"];
+    post   [label="N x post_proc\nReLU > >>shift > sat INT8", fillcolor="#fce7f3", color="#9d174d"];
+    outbuf [label="INT8 output buffer"];
+    meta   [label="metadata delay line\n(2N cycles: addr, acc, shift, relu)", shape=box, style="rounded,dashed", fillcolor="white"];
+
+    host -> wmem [xlabel="write"];
+    host -> amem [xlabel="write"];
+    host -> ctrl [xlabel="cmd"];
+    ctrl -> wmem [style=dashed, xlabel="raddr"];
+    ctrl -> amem [style=dashed, xlabel="raddr"];
+    wmem -> arr  [xlabel="weights (north)"];
+    amem -> skew;
+    ctrl -> skew [style=dashed];
+    skew -> arr;
+    arr  -> deskew;
+    deskew -> accbuf;
+    ctrl -> meta [style=dashed];
+    meta -> accbuf [style=dashed];
+    accbuf -> post;
+    post -> outbuf;
+    outbuf -> host [xlabel="read INT8"];
+    accbuf -> host [xlabel="read INT32", style=dotted];
+}
