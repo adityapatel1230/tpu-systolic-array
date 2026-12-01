@@ -1,0 +1,23 @@
+{
+  "layers": [
+    [
+      784,
+      64
+    ],
+    [
+      64,
+      10
+    ]
+  ],
+  "input_quant": "int8 = uint8_pixel >> 1",
+  "w1_scale": 0.005401611328125,
+  "w2_scale": 0.012528140097856522,
+  "x_scale": 0.007874015748031496,
+  "hidden_shift": 11,
+  "float32_test_accuracy": 0.9702,
+  "int8_test_accuracy": 0.9706,
+  "int8_test_accuracy_first_n": 0.968,
+  "exported_images": 1000,
+  "seed": 0,
+  "epochs": 10
+}
